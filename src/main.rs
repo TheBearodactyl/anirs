@@ -20,6 +20,8 @@ async fn main() -> Result<()> {
     let args = Cli::parse();
     let ani_cli = AniCli::new(&args).context("Failed to initialize ani-cli")?;
 
+    clearscreen::clear().expect("Failed to clear screen");
+
     println!(
         "{}Checking dependencies...{}",
         style("[").cyan(),

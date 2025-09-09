@@ -121,6 +121,5 @@ pub fn decode_provider_url(encoded: &str) -> Result<String> {
         result.push_str(".json");
     }
 
-    println!("{result}");
     Ok(result)
 }

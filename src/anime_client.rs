@@ -255,9 +255,7 @@ impl AniCli {
             .context("Failed to get episode URLs")?;
 
         let text = response.text().await?;
-        println!("Raw API response: {}", text);
         let text = text.replace("\\u002F", "/").replace("\\", "");
-        println!("Processed text: {}", text);
 
         let re = Regex::new(r#""sourceUrl":"--([^"]*)".*?"sourceName":"([^"]*)"#)?;
         let mut tasks = Vec::new();
@@ -266,25 +264,14 @@ impl AniCli {
             let encoded_url = caps.get(1).unwrap().as_str().to_string(); // This is the encoded URL
             let provider = caps.get(2).unwrap().as_str().to_string(); // This is the provider name
 
-            println!(
-                "Found capture: provider={}, encoded_url={}",
-                provider, encoded_url
-            );
-
             let this = self.clone();
             tasks.push(tokio::spawn(async move {
                 match decode_provider_url(&encoded_url) {
-                    Ok(decoded_url) => {
-                        println!("Decoded URL for {}: {}", provider, &decoded_url);
-                        this.get_links(&decoded_url).await.unwrap_or_else(|e| {
-                            println!("Failed to get links for {}: {}", provider, e);
-                            Vec::new()
-                        })
-                    }
-                    Err(e) => {
-                        println!("Failed to decode URL for {}: {}", provider, e);
-                        Vec::new()
-                    }
+                    Ok(decoded_url) => this
+                        .get_links(&decoded_url)
+                        .await
+                        .unwrap_or_else(|e| Vec::new()),
+                    Err(e) => Vec::new(),
                 }
             }));
         }
@@ -295,8 +282,6 @@ impl AniCli {
             .filter_map(|res| res.ok())
             .flatten()
             .collect();
-
-        println!("Total links collected: {}", all_links.len());
 
         all_links.sort_by(|a, b| b.quality.cmp(&a.quality));
 
@@ -312,8 +297,6 @@ impl AniCli {
     }
 
     pub async fn get_links(&self, url: &str) -> Result<Vec<VideoLink>> {
-        println!("Getting links for URL: {}", url);
-
         let processed_url = if url.ends_with("/clock") && !url.ends_with("/clock.json") {
             format!("{}.json", url)
         } else {
@@ -343,7 +326,6 @@ impl AniCli {
             || absolute_url.contains("/sub/")
             || absolute_url.contains("/video/")
         {
-            println!("Direct video file detected: {}", absolute_url);
             return Ok(vec![VideoLink {
                 quality: "unknown".to_string(),
                 url: absolute_url,
@@ -370,7 +352,6 @@ impl AniCli {
             println!("Processing m3u8 links");
             parse_m3u8_links(&self.client, &text, &mut links).await?;
         } else if url.contains("tools.fast4speed.rsvp") {
-            println!("Processing fast4speed link");
             if let Ok(json_value) = serde_json::from_str::<serde_json::Value>(&text) {
                 if let Some(links_array) = json_value.get("links").and_then(|v| v.as_array()) {
                     for link_obj in links_array {
@@ -396,8 +377,6 @@ impl AniCli {
                 });
             }
         } else {
-            println!("No recognized pattern found in response for URL: {}", url);
-            println!("Response preview: {}", &text[..text.len().min(500)]);
             links.push(VideoLink {
                 quality: "unknown".to_string(),
                 url: absolute_url,
@@ -406,7 +385,6 @@ impl AniCli {
             });
         }
 
-        println!("Found {} links for this provider", links.len());
         Ok(links)
     }
 
